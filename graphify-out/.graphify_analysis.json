@@ -1,0 +1,249 @@
+{
+  "communities": {
+    "0": [
+      "api_check_tts_availability",
+      "api_generate_chat",
+      "api_generate_chat_fast",
+      "api_health",
+      "api_index",
+      "api_list_projects",
+      "api_load_project",
+      "api_normalize_path",
+      "api_not_found",
+      "api_py",
+      "api_rationale_134",
+      "api_rationale_154",
+      "api_rationale_166",
+      "api_rationale_191",
+      "api_rationale_31",
+      "api_rationale_41",
+      "api_rationale_51",
+      "api_rationale_68",
+      "api_save_project",
+      "api_serve_output",
+      "api_server_error"
+    ],
+    "1": [
+      "engines_chat_tts_py",
+      "tts_clean_text",
+      "tts_generate_silence",
+      "tts_generate_tts",
+      "tts_generate_with_google_api",
+      "tts_generate_with_gtts",
+      "tts_generate_with_polly",
+      "tts_generate_with_pyttsx3",
+      "tts_get_ffmpeg",
+      "tts_has_speakable_text",
+      "tts_is_image",
+      "tts_normalize_path",
+      "tts_rationale_1",
+      "tts_rationale_115",
+      "tts_rationale_148",
+      "tts_rationale_178",
+      "tts_rationale_193",
+      "tts_rationale_77",
+      "tts_rationale_88",
+      "tts_rationale_93",
+      "tts_rationale_98"
+    ],
+    "2": [
+      "cleanup_cleanup_output",
+      "cleanup_normalize_path",
+      "cleanup_rationale_18",
+      "engines_chat_cleanup_py",
+      "engines_chat_gameplay_gen_py",
+      "engines_chat_main_py",
+      "gameplay_gen_generate_gameplay_clip",
+      "gameplay_gen_normalize_path",
+      "gameplay_gen_rationale_19",
+      "main_load_script",
+      "main_run_chat",
+      "old_codes_main_py",
+      "old_codes_modules_gameplay_gen_py",
+      "old_codes_modules_tts_gen_py",
+      "tts_gen_generate_tts"
+    ],
+    "3": [
+      "engines_chat_video_gen_fast_py",
+      "video_gen_fast_create_final_video",
+      "video_gen_fast_create_final_video_fast",
+      "video_gen_fast_get_audio_duration",
+      "video_gen_fast_get_ffmpeg",
+      "video_gen_fast_normalize_path",
+      "video_gen_fast_rationale_1",
+      "video_gen_fast_rationale_155",
+      "video_gen_fast_rationale_36",
+      "video_gen_fast_rationale_59"
+    ],
+    "4": [
+      "engines_chat_image_gen_py",
+      "image_gen_clean_text",
+      "image_gen_generate_chat_images",
+      "image_gen_get_font",
+      "image_gen_is_image",
+      "image_gen_normalize_path",
+      "image_gen_parse",
+      "image_gen_rationale_38",
+      "image_gen_wrap",
+      "old_codes_modules_image_gen_py"
+    ],
+    "5": [
+      "audio_merge_is_image",
+      "audio_merge_merge_audio",
+      "audio_merge_normalize_path",
+      "audio_merge_rationale_28",
+      "audio_merge_rationale_36",
+      "audio_merge_run",
+      "audio_merge_should_thud",
+      "engines_chat_audio_merge_py",
+      "old_codes_modules_audio_merge_py"
+    ],
+    "6": [
+      "engines_chat_telegram_sender_py",
+      "old_codes_modules_telegram_sender_py",
+      "telegram_sender_rationale_1",
+      "telegram_sender_rationale_32",
+      "telegram_sender_rationale_72",
+      "telegram_sender_send_images",
+      "telegram_sender_send_video"
+    ],
+    "7": [
+      "engines_chat_video_gen_py",
+      "old_codes_modules_video_gen_py",
+      "video_gen_create_final_video",
+      "video_gen_get_audio_duration",
+      "video_gen_normalize_path",
+      "video_gen_rationale_18",
+      "video_gen_rationale_44"
+    ],
+    "8": [
+      "audio_utils_get_audio_duration",
+      "audio_utils_get_audio_durations",
+      "audio_utils_get_total_duration",
+      "engines_chat_audio_utils_py",
+      "old_codes_modules_audio_utils_py"
+    ],
+    "9": [
+      "config_get_system_font",
+      "config_normalize_path",
+      "config_py",
+      "config_rationale_1"
+    ],
+    "10": [
+      "engines_init_py"
+    ],
+    "11": [
+      "engines_chat_init_py"
+    ]
+  },
+  "cohesion": {},
+  "god_nodes": [
+    {
+      "id": "audio_merge_run",
+      "label": "run()",
+      "degree": 11
+    },
+    {
+      "id": "main_run_chat",
+      "label": "run_chat()",
+      "degree": 10
+    },
+    {
+      "id": "tts_generate_tts",
+      "label": "generate_tts()",
+      "degree": 10
+    },
+    {
+      "id": "audio_merge_merge_audio",
+      "label": "merge_audio()",
+      "degree": 8
+    },
+    {
+      "id": "video_gen_create_final_video",
+      "label": "create_final_video()",
+      "degree": 8
+    },
+    {
+      "id": "image_gen_generate_chat_images",
+      "label": "generate_chat_images()",
+      "degree": 7
+    },
+    {
+      "id": "video_gen_fast_create_final_video_fast",
+      "label": "create_final_video_fast()",
+      "degree": 7
+    },
+    {
+      "id": "audio_utils_get_audio_duration",
+      "label": "get_audio_duration()",
+      "degree": 6
+    },
+    {
+      "id": "gameplay_gen_generate_gameplay_clip",
+      "label": "generate_gameplay_clip()",
+      "degree": 6
+    },
+    {
+      "id": "tts_generate_silence",
+      "label": "generate_silence()",
+      "degree": 5
+    }
+  ],
+  "surprises": [
+    {
+      "source": "generate_chat()",
+      "target": "run()",
+      "source_files": [
+        "api.py",
+        "engines\\chat\\audio_merge.py"
+      ],
+      "confidence": "INFERRED",
+      "relation": "calls",
+      "why": "inferred connection - not explicitly stated in source; connects across different repos/directories; bridges separate communities"
+    },
+    {
+      "source": "get_audio_duration()",
+      "target": "run()",
+      "source_files": [
+        "old_codes\\modules\\audio_utils.py",
+        "engines\\chat\\audio_merge.py"
+      ],
+      "confidence": "INFERRED",
+      "relation": "calls",
+      "why": "inferred connection - not explicitly stated in source; connects across different repos/directories; bridges separate communities"
+    },
+    {
+      "source": "generate_gameplay_clip()",
+      "target": "run()",
+      "source_files": [
+        "old_codes\\modules\\gameplay_gen.py",
+        "engines\\chat\\audio_merge.py"
+      ],
+      "confidence": "INFERRED",
+      "relation": "calls",
+      "why": "inferred connection - not explicitly stated in source; connects across different repos/directories; bridges separate communities"
+    },
+    {
+      "source": "generate_silence()",
+      "target": "run()",
+      "source_files": [
+        "engines\\chat\\tts.py",
+        "engines\\chat\\audio_merge.py"
+      ],
+      "confidence": "INFERRED",
+      "relation": "calls",
+      "why": "inferred connection - not explicitly stated in source; connects across different repos/directories; bridges separate communities"
+    },
+    {
+      "source": "get_audio_duration()",
+      "target": "run()",
+      "source_files": [
+        "engines\\chat\\video_gen.py",
+        "engines\\chat\\audio_merge.py"
+      ],
+      "confidence": "INFERRED",
+      "relation": "calls",
+      "why": "inferred connection - not explicitly stated in source; connects across different repos/directories; bridges separate communities"
+    }
+  ]
+}

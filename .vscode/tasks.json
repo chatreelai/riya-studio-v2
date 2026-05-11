@@ -1,0 +1,44 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Graphify: Build Graph",
+            "type": "shell",
+            "command": "echo",
+            "args": ["Use /graphify . command in chat instead"],
+            "group": "build",
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "shared"
+            }
+        },
+        {
+            "label": "Graphify: Update Graph",
+            "type": "shell",
+            "command": "echo",
+            "args": ["Use /graphify . --update command in chat instead"],
+            "group": "build",
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "shared"
+            }
+        },
+        {
+            "label": "Graphify: Check for Updates",
+            "type": "shell",
+            "command": "python",
+            "args": ["graphify_hook.py", "check-updates"],
+            "group": "test",
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "shared"
+            }
+        }
+    ]
+}
