@@ -46,6 +46,7 @@ GOOGLE_TTS_API_KEY = os.getenv("GOOGLE_TTS_API_KEY", "")
 AWS_ACCESS_KEY = os.getenv("AWS_ACCESS_KEY_ID", "")
 AWS_SECRET_KEY = os.getenv("AWS_SECRET_ACCESS_KEY", "")
 AWS_REGION = os.getenv("AWS_REGION", "ap-south-1")
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 
 # ===== TTS (Auto-selects best engine) =====
 # Priority: aws_polly (if keys) > google_api (if key) > pyttsx3 (local) > gtts (online fallback)

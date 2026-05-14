@@ -1,0 +1,244 @@
+/* ══════════════════════════════════════
+   QUEUE CARD SYSTEM — Section C1
+   ══════════════════════════════════════ */
+
+/* Card container */
+.queue-card {
+  background: var(--s2);
+  border: 1px solid var(--b0);
+  border-radius: 9px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: all 0.2s var(--ease);
+  animation: queueCardIn 0.25s var(--ease);
+}
+.queue-card:hover {
+  border-color: var(--b1);
+  background: var(--s3);
+}
+@keyframes queueCardIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: none; }
+}
+.queue-card.removing {
+  animation: queueCardOut 0.2s var(--ease) forwards;
+}
+@keyframes queueCardOut {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: translateX(10px); }
+}
+
+/* Interrupted card tint */
+.queue-card-interrupted {
+  border-color: var(--amb) !important;
+  background: var(--amd) !important;
+}
+
+/* Header row */
+.queue-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.queue-card-title {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.queue-card-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--t0);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.queue-card-time {
+  font-size: 10px;
+  color: var(--t2);
+}
+
+/* Status badge */
+.queue-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 500;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.badge-queued {
+  background: var(--bld);
+  color: var(--bl);
+  border: 1px solid var(--blb);
+}
+.badge-running {
+  background: rgba(157,235,127,.12);
+  color: var(--g);
+  border: 1px solid rgba(157,235,127,.2);
+  animation: pulse 1.5s ease-in-out infinite;
+}
+.badge-rendering {
+  background: var(--pud);
+  color: var(--pu);
+  border: 1px solid var(--pub);
+  animation: pulse 1.5s ease-in-out infinite;
+}
+.badge-finalizing {
+  background: var(--amd);
+  color: var(--am);
+  border: 1px solid var(--amb);
+  animation: pulse 1.5s ease-in-out infinite;
+}
+.badge-uploading {
+  background: var(--amd);
+  color: var(--am);
+  border: 1px solid var(--amb);
+  animation: pulse 1.5s ease-in-out infinite;
+}
+.badge-done {
+  background: rgba(157,235,127,.12);
+  color: var(--g);
+  border: 1px solid rgba(157,235,127,.2);
+}
+.badge-failed {
+  background: var(--rd);
+  color: var(--r);
+  border: 1px solid var(--rb);
+}
+.badge-cancelled {
+  background: rgba(255,255,255,.05);
+  color: var(--t1);
+  border: 1px solid var(--b1);
+}
+.badge-interrupted {
+  background: var(--amd);
+  color: var(--am);
+  border: 1px solid var(--amb);
+}
+.badge-published {
+  background: rgba(157,235,127,.12);
+  color: var(--g);
+  border: 1px solid rgba(157,235,127,.2);
+}
+
+/* Queue position text */
+.queue-position {
+  font-size: 10px;
+  color: var(--t2);
+  margin-left: 4px;
+}
+
+/* Progress bar */
+.queue-progress-track {
+  width: 100%;
+  height: 4px;
+  background: var(--b1);
+  border-radius: 99px;
+  overflow: hidden;
+  position: relative;
+}
+.queue-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--g), var(--bl));
+  border-radius: 99px;
+  transition: width 0.5s ease;
+  min-width: 0;
+}
+.queue-progress-fill.indeterminate {
+  width: 100% !important;
+  background: linear-gradient(90deg, transparent, var(--r), transparent);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s linear infinite;
+}
+.queue-progress-text {
+  font-size: 10px;
+  color: var(--t2);
+  margin-top: 2px;
+  text-align: right;
+}
+
+/* Action buttons */
+.queue-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+.queue-action-btn {
+  flex: 1;
+  background: transparent;
+  border: 1px solid var(--b1);
+  color: var(--t2);
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 10px;
+  cursor: pointer;
+  font-family: var(--f);
+  transition: all 0.15s;
+  white-space: nowrap;
+  text-align: center;
+}
+.queue-action-btn:hover {
+  border-color: var(--b2);
+  color: var(--t1);
+}
+.queue-action-btn.primary {
+  background: var(--g);
+  color: #09090b;
+  border: none;
+  font-weight: 500;
+}
+.queue-action-btn.primary:hover { opacity: 0.85; }
+.queue-action-btn.danger {
+  color: var(--r);
+  border-color: var(--rb);
+}
+.queue-action-btn.danger:hover {
+  background: var(--rd);
+  border-color: rgba(255,85,85,.4);
+}
+.queue-action-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Retry info */
+.queue-retry-info {
+  font-size: 10px;
+  color: var(--am);
+  padding: 2px 0;
+}
+
+/* Heartbeat warnings */
+.queue-heartbeat-warning {
+  font-size: 10px;
+  color: var(--am);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.queue-heartbeat-danger {
+  font-size: 10px;
+  color: var(--r);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Animations */
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+@keyframes shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
