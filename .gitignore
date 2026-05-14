@@ -1,20 +1,53 @@
-venv/
-__pycache__/
-flask_session/
-output/
-projects/
-logs/
-.graphify-out/
-
+# ENV / Secrets
 .env
-client_secret.json
-token.json
+.env.local
+.env.production
 
+# Python
+__pycache__/
 *.pyc
 *.pyo
+*.pyd
+
+# Flask Sessions
+flask_session/
+
+# Outputs
+output/
+projects/
+
+# Generated Videos
+*.mp4
+*.mov
+*.avi
+*.mkv
+
+# Audio
+*.mp3
+*.wav
+
+# Temp
+temp/
+tmp/
+cache/
+
+# FFmpeg
+ffmpeg/
+*.zip
+
+# AI Cache
+ai_cache/
+jobs_state.json
+
+# Generated Scripts
+engines/chat/scripts/
+
+# VSCode
+.vscode/
+
+# Logs
 *.log
 
-gameplay/
-assets/sfx/
-*.mp4
-*.mp3
+# OS
+.DS_Store
+Thumbs.db
