@@ -1,0 +1,45 @@
+name: Riya Studio
+version: 1.0.0
+schema: v1
+models:
+  - name: DeepSeek V4 Flash
+    provider: openrouter
+    model: deepseek/deepseek-v4-flash
+    apiKey: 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
+  - name: "DeepSeek: DeepSeek V4 Flash (free)"
+    provider: openrouter
+    model: deepseek/deepseek-v4-flash:free
+    apiKey: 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
+rules:
+  - .continue/rules/core-rules.md
+
+customCommands:
+  - name: fix
+    description: Scoped fix with approval
+    prompt: |
+      SCOPE: {input}
+
+      STEP 1 - PLAN (do this first, output only):
+      File: 
+      Function: 
+      Change: 
+      Will NOT touch: 
+
+      STOP. Do not write code yet. Wait for "go".
+
+      STEP 2 - Only after "go":
+      - Output only the changed function
+      - No explanations
+      - No other files
+
+  - name: debug
+    description: Diagnose before touching
+    prompt: |
+      BUG: {input}
+
+      First tell me:
+      1. Exact cause (one sentence)
+      2. Which line is wrong
+      3. Fix (one sentence)
+
+      STOP. Wait for "go" before changing anything.

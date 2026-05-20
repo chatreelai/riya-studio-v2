@@ -15,11 +15,7 @@ except ImportError:
     def normalize_path(p):
         return str(Path(p))
 
-def clean_text(text):
-    return re.sub(r'[^\w\s,.!?]', '', text)
-
-def is_image(text):
-    return text.lower() in ["[image]", "[img]", "[photo]"]
+from engines.shared.text import clean_text, is_image
 
 WIDTH = 720
 

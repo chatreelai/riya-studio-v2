@@ -1,6 +1,5 @@
 import os
 import random
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -15,16 +14,7 @@ except ImportError:
     def normalize_path(p):
         return str(Path(p))
 
-
-def get_ffmpeg():
-    ffmpeg_path = shutil.which("ffmpeg")
-    if ffmpeg_path:
-        return ffmpeg_path
-    try:
-        import imageio_ffmpeg
-        return imageio_ffmpeg.get_ffmpeg_exe()
-    except ImportError:
-        return "ffmpeg"
+from engines.shared.ffmpeg import get_ffmpeg
 
 
 def generate_gameplay_clip(duration=10):

@@ -65,6 +65,10 @@ JOBS = {}
 JOBS_LOCK = threading.Lock()
 JOB_QUEUE = []
 WORKER_RUNNING = False
+WORKER_LAST_SEEN = None
+RENDER_LOCK = threading.Lock()
+ACTIVE_RENDER_JOB = None
+RENDER_STALE_SECONDS = 120
 
 # ── A1: Status Enum, Progress Map & Validation ──
 ALLOWED_JOB_STATUSES = {
@@ -105,6 +109,7 @@ def set_job_status(job_id, status, error=None):
             JOBS[job_id]['last_worker_heartbeat'] = None
         elif status in ACTIVE_JOB_STATUSES:
             JOBS[job_id]['last_worker_heartbeat'] = datetime.utcnow().isoformat()
+            JOBS[job_id]['worker_last_seen'] = datetime.utcnow().isoformat()
         else:
             JOBS[job_id]['last_worker_heartbeat'] = None
         if error:
@@ -151,10 +156,49 @@ def count_active_jobs():
     with JOBS_LOCK:
         return sum(1 for j in JOBS.values() if j.get('status') in {'running', 'rendering', 'finalizing'})
 
+def mark_worker_seen(job_id=None):
+    global WORKER_LAST_SEEN
+    WORKER_LAST_SEEN = datetime.utcnow()
+    if job_id:
+        with JOBS_LOCK:
+            if job_id in JOBS:
+                JOBS[job_id]['worker_last_seen'] = WORKER_LAST_SEEN.isoformat()
+
+def reset_stale_worker_state():
+    global WORKER_RUNNING, ACTIVE_RENDER_JOB
+    now = datetime.utcnow()
+    stale_jobs = []
+    with JOBS_LOCK:
+        for jid, job in JOBS.items():
+            if job.get('status') in {'running', 'rendering', 'finalizing'}:
+                last_seen = job.get('worker_last_seen') or job.get('last_worker_heartbeat') or job.get('last_status_change')
+                try:
+                    stale = not last_seen or (now - datetime.fromisoformat(last_seen)).total_seconds() > RENDER_STALE_SECONDS
+                except Exception:
+                    stale = True
+                if stale:
+                    stale_jobs.append(jid)
+    for jid in stale_jobs:
+        print(f"[WORKER] stale heartbeat for {jid}; killing render and marking failed")
+        kill_process_tree(jid)
+        set_job_status(jid, 'failed', error='worker heartbeat timeout')
+        set_job(jid, finished=time.time())
+    if stale_jobs:
+        with ACTIVE_PROCESSES_LOCK:
+            ACTIVE_PROCESSES.clear()
+        ACTIVE_RENDER_JOB = None
+        if RENDER_LOCK.locked():
+            try:
+                RENDER_LOCK.release()
+            except RuntimeError:
+                pass
+
 def worker_loop():
     """Main worker loop to process jobs with concurrency limit."""
     global WORKER_RUNNING
     while WORKER_RUNNING:
+        mark_worker_seen()
+        reset_stale_worker_state()
         active_count = count_active_jobs()
         if active_count >= MAX_CONCURRENT_JOBS:
             time.sleep(2)  # Wait before re-checking
@@ -162,10 +206,10 @@ def worker_loop():
 
         # Pop the next job from the queue
         with JOBS_LOCK:
-            if not JOB_QUEUE:
-                time.sleep(2)  # No jobs to process
-                continue
-            job_id = JOB_QUEUE.pop(0)
+            job_id = JOB_QUEUE.pop(0) if JOB_QUEUE else None
+        if not job_id:
+            time.sleep(2)  # No jobs to process
+            continue
 
         # Process the job
         run_generation_job(job_id)
@@ -194,6 +238,7 @@ def recalculate_queue_positions():
 # ── A5: Worker Heartbeat ──
 def update_heartbeat(job_id):
     """Update heartbeat timestamp for a running job."""
+    mark_worker_seen(job_id)
     with JOBS_LOCK:
         if job_id in JOBS:
             JOBS[job_id]['last_worker_heartbeat'] = datetime.utcnow().isoformat()
@@ -203,6 +248,26 @@ def heartbeat_loop(job_id, proc, stop_event):
     while proc.poll() is None and not stop_event.is_set():
         update_heartbeat(job_id)
         stop_event.wait(5)
+
+def render_watchdog_loop(job_id, proc, stop_event):
+    while proc.poll() is None and not stop_event.is_set():
+        time.sleep(5)
+        with JOBS_LOCK:
+            job = JOBS.get(job_id, {})
+            last_seen = job.get('last_status_change')
+        try:
+            stale = not last_seen or (datetime.utcnow() - datetime.fromisoformat(last_seen)).total_seconds() > RENDER_STALE_SECONDS
+        except Exception:
+            stale = True
+        if stale:
+            print(f"[FFMPEG] render watchdog timeout for {job_id}; killing subprocess")
+            stop_event.set()
+            kill_process_tree(job_id)
+            set_job_status(job_id, 'failed', error='render watchdog timeout')
+            set_job(job_id, finished=time.time())
+            break
+
+DEV_MODE = True
 
 # ── A6: FFmpeg & ffprobe Existence Check ──
 FFMPEG_AVAILABLE = False
@@ -232,16 +297,16 @@ def kill_process_tree(job_id):
         return
     try:
         if IS_WINDOWS:
+            print(f"[FFMPEG] taskkill /F /T /PID {proc.pid} for job {job_id}")
             subprocess.run(
                 ['taskkill', '/F', '/T', '/PID', str(proc.pid)],
                 timeout=10, capture_output=True
             )
-            print(f"[INFO] taskkill /F /T /PID {proc.pid} for job {job_id}")
         else:
+            print(f"[FFMPEG] proc.kill() for job {job_id} (pid={proc.pid})")
             proc.kill()
-            print(f"[INFO] proc.kill() for job {job_id} (pid={proc.pid})")
     except Exception as e:
-        print(f"[WARNING] taskkill failed for {job_id}, fallback proc.kill(): {e}")
+        print(f"[FFMPEG] kill failed for {job_id}, fallback proc.kill(): {e}")
         try:
             proc.kill()
         except Exception:
@@ -306,7 +371,7 @@ def set_job(job_id, **updates):
             JOBS[job_id].update(updates)
 
 
-STALE_HEARTBEAT_THRESHOLD = timedelta(hours=1)
+STALE_HEARTBEAT_THRESHOLD = timedelta(seconds=120)
 
 def public_job(job):
     public = dict(job)
@@ -364,6 +429,7 @@ def save_jobs_state():
                 entry = {k: v for k, v in j.items() if k not in ('_heartbeat_thread', '_stop_event')}
                 if entry.get('status') in TERMINAL_STATUSES:
                     entry['last_worker_heartbeat'] = None
+                    entry['worker_last_seen'] = None
                 serializable[jid] = entry
         with open(str(JOBS_STATE_FILE), 'w', encoding='utf-8') as f:
             json.dump(serializable, f, indent=2, default=str)
@@ -383,11 +449,12 @@ def _schedule_persist():
 
 def start_worker_thread():
     """Start a single background worker thread if one is not already running."""
-    global WORKER_RUNNING
+    global WORKER_RUNNING, WORKER_LAST_SEEN
     with JOBS_LOCK:
         if WORKER_RUNNING:
             return False
         WORKER_RUNNING = True
+        WORKER_LAST_SEEN = datetime.utcnow()
 
     thread = threading.Thread(target=generation_worker, daemon=True)
     thread.start()
@@ -415,13 +482,16 @@ def _recover_jobs_on_startup():
                 j['progress'] = JOB_PROGRESS.get('interrupted', -1)
                 j['queue_position'] = None
                 j['last_worker_heartbeat'] = None
+                j['worker_last_seen'] = None
                 interrupted_count += 1
             elif status == 'queued':
                 restored_queue.append(jid)
                 j['queue_position'] = None
                 j['last_worker_heartbeat'] = None
+                j['worker_last_seen'] = None
             elif status in TERMINAL_STATUSES:
                 j['last_worker_heartbeat'] = None
+                j['worker_last_seen'] = None
             JOBS[jid] = j
 
         if restored_queue:
@@ -442,6 +512,7 @@ _recovered_count = _recover_jobs_on_startup()
 
 def run_generation_job(job_id):
     """A19: Full worker with status transitions, heartbeat, cancellation, process registry."""
+    global ACTIVE_RENDER_JOB
     job = JOBS.get(job_id)
     if not job:
         return
@@ -488,9 +559,20 @@ def run_generation_job(job_id):
         python_cmd = ["python3"]
 
     stop_event = threading.Event()
+    acquired_render_lock = RENDER_LOCK.acquire(blocking=False)
+    if not acquired_render_lock:
+        print(f"[WORKER] render busy; requeueing {job_id}")
+        set_job_status(job_id, 'queued')
+        with JOBS_LOCK:
+            if job_id not in JOB_QUEUE:
+                JOB_QUEUE.insert(0, job_id)
+        time.sleep(2)
+        return
+    ACTIVE_RENDER_JOB = job_id
 
     try:
         print(f"[QUEUE] Starting generation for {job_id}")
+        print(f"[WORKER] active render job: {job_id}")
         # ── TTS + Render stage (using subprocess.Popen for heartbeat) ──
         update_heartbeat(job_id)
 
@@ -513,25 +595,41 @@ def run_generation_job(job_id):
         # A2: Register process
         with ACTIVE_PROCESSES_LOCK:
             ACTIVE_PROCESSES[job_id] = proc
+        print(f"[FFMPEG] subprocess started for {job_id} pid={proc.pid}")
 
         # A5: Start heartbeat thread
         hb_thread = threading.Thread(target=heartbeat_loop, args=(job_id, proc, stop_event), daemon=True)
         hb_thread.start()
+        watchdog_thread = threading.Thread(target=render_watchdog_loop, args=(job_id, proc, stop_event), daemon=True)
+        watchdog_thread.start()
 
         # ── Stage: rendering (progress=55) ──
         set_job_status(job_id, 'rendering')
+
+        # Render heartbeat: keep watchdog alive during FFmpeg
+        _render_hb_stop = threading.Event()
+        def _render_hb():
+            while proc.poll() is None and not _render_hb_stop.is_set():
+                set_job_status(job_id, 'rendering')
+                update_heartbeat(job_id)
+                _render_hb_stop.wait(10)
+        _rh_t = threading.Thread(target=_render_hb, daemon=True)
+        _rh_t.start()
 
         # A9: Wait with timeout
         try:
             stdout, stderr = proc.communicate(timeout=FFMPEG_TIMEOUT)
         except subprocess.TimeoutExpired:
+            _render_hb_stop.set()
             stop_event.set()
+            print(f"[FFMPEG] hard timeout for {job_id}")
             kill_process_tree(job_id)
             set_job_status(job_id, 'failed', error=f'Generation timed out after {FFMPEG_TIMEOUT}s')
             cleanup_job_temp_files(job_id)
             return
 
         # Stop heartbeat
+        _render_hb_stop.set()
         stop_event.set()
 
         # A2: Remove from process registry
@@ -626,14 +724,23 @@ def run_generation_job(job_id):
 
     except Exception as e:
         stop_event.set()
-        with ACTIVE_PROCESSES_LOCK:
-            ACTIVE_PROCESSES.pop(job_id, None)
+        kill_process_tree(job_id)
         print(f"[QUEUE] Job failed: {e}")
         traceback.print_exc()
         set_job_status(job_id, 'failed', error=str(e))
         set_job(job_id, details=traceback.format_exc(), finished=time.time())
     finally:
         stop_event.set()
+        kill_process_tree(job_id)
+        with ACTIVE_PROCESSES_LOCK:
+            ACTIVE_PROCESSES.pop(job_id, None)
+        ACTIVE_RENDER_JOB = None
+        if acquired_render_lock:
+            try:
+                RENDER_LOCK.release()
+            except RuntimeError:
+                pass
+        print(f"[WORKER] render lock released for {job_id}")
         try:
             script_file.unlink(missing_ok=True)
         except Exception:
@@ -647,24 +754,34 @@ def generation_worker():
     print("[QUEUE] generation_worker started")
     while True:
         try:
+            mark_worker_seen()
+            reset_stale_worker_state()
             active_count = count_active_jobs()
             if active_count >= MAX_CONCURRENT_JOBS:
                 time.sleep(2)
                 continue
 
             with JOBS_LOCK:
-                if not JOB_QUEUE:
-                    time.sleep(2)
-                    continue
-                job_id = JOB_QUEUE.pop(0)
+                job_id = JOB_QUEUE.pop(0) if JOB_QUEUE else None
+            if not job_id:
+                time.sleep(2)
+                continue
 
             print(f"[QUEUE] Processing job {job_id}")
-            print("[QUEUE] Starting generation")
-            run_generation_job(job_id)
+            # Dispatch by job_type
+            with JOBS_LOCK:
+                job_type = JOBS.get(job_id, {}).get('job_type', 'generation')
+            if job_type == 'clipper':
+                print("[QUEUE] Starting clipper job")
+                run_clipper_job(job_id)
+            else:
+                print("[QUEUE] Starting generation")
+                run_generation_job(job_id)
             print(f"[QUEUE] Job complete: {job_id}")
         except Exception as e:
-            print("[WORKER CRASH]", e)
+            print("[WORKER] crash", e)
             traceback.print_exc()
+            reset_stale_worker_state()
             time.sleep(2)
 
 
@@ -680,6 +797,7 @@ def enqueue_generation(script, theme, speed):
     with JOBS_LOCK:
         JOBS[job_id] = {
             "id": job_id,
+            "job_type": "generation",
             "status": "queued",
             "script": script,
             "title": next((line.strip() for line in script.splitlines() if line.strip()), "Untitled video")[:80],
@@ -691,6 +809,7 @@ def enqueue_generation(script, theme, speed):
             "retry_count": 0,
             "queue_position": None,
             "last_worker_heartbeat": None,
+            "worker_last_seen": None,
             "last_status_change": datetime.utcnow().isoformat(),
             "metadata": None,
             "error": None,
@@ -840,6 +959,7 @@ def delete_job(job_id):
 @app.route("/api/jobs", methods=["GET"])
 def list_jobs():
     """A20: Return current generation jobs with all new fields."""
+    reset_stale_worker_state()
     with JOBS_LOCK:
         jobs = []
         for job in JOBS.values():
@@ -851,6 +971,7 @@ def list_jobs():
 @app.route("/api/debug/queue", methods=["GET"])
 def debug_queue():
     """Return live queue diagnostics."""
+    reset_stale_worker_state()
     with JOBS_LOCK:
         queue_size = len(JOB_QUEUE)
         active_jobs = sum(1 for j in JOBS.values() if j.get('status') in {'running', 'rendering', 'finalizing'})
@@ -858,7 +979,9 @@ def debug_queue():
     return jsonify({
         "queue_size": queue_size,
         "active_jobs": active_jobs,
-        "worker_alive": worker_alive
+        "worker_alive": worker_alive,
+        "worker_last_seen": WORKER_LAST_SEEN.isoformat() if WORKER_LAST_SEEN else None,
+        "active_render_job": ACTIVE_RENDER_JOB
     })
 
 
@@ -1363,6 +1486,8 @@ def youtube_categories():
 
 @app.route("/api/youtube/upload", methods=["POST"])
 def youtube_upload():
+    if DEV_MODE:
+        return jsonify({"error": "dev_mode", "message": "Uploads disabled in development mode (DEV_MODE=True)"}), 403
     youtube = get_youtube_client()
     if not youtube:
         return jsonify({"error": "youtube_not_connected", "message": "Please connect your YouTube account first"}), 401
@@ -1555,54 +1680,12 @@ def ai_generate_metadata():
         if not script:
             return jsonify({"error": "missing_script", "message": "script is required"}), 400
         
-        # Get channel data from session
-        creds_data = session.get("credentials")
-        if not creds_data:
-            return jsonify({
-                "error": "no_channel",
-                "message": "YouTube account not connected",
-                "metadata": None
-            }), 401
-        
-        # Build credentials and get channel info
-        credentials = Credentials(
-            token=creds_data.get("token"),
-            refresh_token=creds_data.get("refresh_token"),
-            token_uri=creds_data.get("token_uri"),
-            client_id=creds_data.get("client_id"),
-            client_secret=creds_data.get("client_secret"),
-            scopes=creds_data.get("scopes")
-        )
-        youtube = build("youtube", "v3", credentials=credentials)
-        
-        # Get channel data
-        channel_resp = youtube.channels().list(part="snippet,statistics", mine=True).execute()
-        channel_items = channel_resp.get("items", [])
-        if not channel_items:
-            return jsonify({"error": "no_channel", "message": "Could not fetch channel"}), 401
-        
-        channel = channel_items[0]
-        
-        # Get recent videos for context
-        uploads_resp = youtube.channels().list(part="contentDetails", mine=True).execute()
-        uploads_items = uploads_resp.get("items", [])
-        recent_videos = []
-        if uploads_items:
-            uploads_id = uploads_items[0]["contentDetails"]["relatedPlaylists"]["uploads"]
-            videos_resp = youtube.playlistItems().list(
-                playlistId=uploads_id,
-                part="snippet",
-                maxResults=5,
-                order="date"
-            ).execute()
-            recent_videos = videos_resp.get("items", [])
-        
         # Build channel data
         channel_data = {
-            "niche": "shorts",  # Default, could be refined from channel profile
-            "name": channel["snippet"]["title"],
-            "subs": int(channel["statistics"].get("subscriberCount", 0)),
-            "videos": int(channel["statistics"].get("videoCount", 0))
+            "niche": "shorts",
+            "name": "Riya Studio",
+            "subs": 0,
+            "videos": 0
         }
         
         # Placeholder for trending topics (would come from web_ui.html's channel_niche_profile)
@@ -1613,7 +1696,7 @@ def ai_generate_metadata():
             script=script,
             channel_data=channel_data,
             trending_topics=trending_topics,
-            recent_videos=recent_videos
+            recent_videos=[]
         )
         
         if not metadata:
@@ -1630,7 +1713,7 @@ def ai_generate_metadata():
         }), 200
         
     except Exception as e:
-        print(f"[Gemini Route] Error: {e}")
+        print(f"[Gemini Route] Error: {repr(e)}")
         traceback.print_exc()
         return jsonify({
             "error": "internal_error",
@@ -1645,6 +1728,232 @@ def ai_status():
         "gemini_available": GEMINI_AVAILABLE,
         "model": "gemini-1.5-flash" if GEMINI_AVAILABLE else None
     }), 200
+
+# ══════════════════════════════════════
+#  CLIPPER — Heatmap-based YouTube Clip Extraction
+# ══════════════════════════════════════
+
+try:
+    from engines.clipper.clipper import (
+        extract_video_id, fetch_heatmap, get_video_info,
+        run_clipper, CLIPS_DIR
+    )
+    CLIPPER_AVAILABLE = True
+except ImportError as e:
+    print(f"[WARNING] Clipper engine unavailable: {e}")
+    CLIPPER_AVAILABLE = False
+
+
+def run_clipper_job(job_id):
+    """Run a clipper job using the same queue infrastructure as generation jobs."""
+    global ACTIVE_RENDER_JOB
+    job = JOBS.get(job_id)
+    if not job:
+        return
+
+    if not FFMPEG_AVAILABLE:
+        set_job_status(job_id, 'failed', error='ffmpeg not installed')
+        return
+    if not CLIPPER_AVAILABLE:
+        set_job_status(job_id, 'failed', error='clipper engine not available')
+        return
+
+    set_job_status(job_id, 'running')
+    set_job(job_id, started=time.time())
+
+    if is_cancelled(job_id):
+        return
+
+    stop_event = threading.Event()
+    acquired = RENDER_LOCK.acquire(blocking=False)
+    if not acquired:
+        set_job_status(job_id, 'queued')
+        with JOBS_LOCK:
+            if job_id not in JOB_QUEUE:
+                JOB_QUEUE.insert(0, job_id)
+        time.sleep(2)
+        return
+    ACTIVE_RENDER_JOB = job_id
+
+    try:
+        url = job.get('clipper_url', '')
+        segments = job.get('clipper_segments')
+        crop_mode = job.get('clipper_crop_mode', 'default')
+        subtitle_lang = job.get('clipper_subtitle_lang')
+        max_clips = job.get('clipper_max_clips', 5)
+
+        clip_stages = {
+            'scanning': 5, 'heatmap': 10, 'clipping': 20,
+            'download': 30, 'crop': 50, 'subtitle': 60,
+            'burn_subtitle': 70, 'done_clip': 85,
+        }
+
+        def progress_cb(stage, detail=''):
+            update_heartbeat(job_id)
+            progress = clip_stages.get(stage, 20)
+            set_job(job_id, progress=progress, clipper_stage=stage, clipper_detail=detail)
+            _schedule_persist()
+
+        def cancel_check():
+            return is_cancelled(job_id)
+
+        set_job_status(job_id, 'rendering')
+        result = run_clipper(
+            url=url,
+            segments=segments,
+            crop_mode=crop_mode,
+            subtitle_lang=subtitle_lang,
+            max_clips=max_clips,
+            progress_callback=progress_cb,
+            cancel_check=cancel_check,
+        )
+
+        if is_cancelled(job_id):
+            return
+
+        set_job_status(job_id, 'ready')
+        set_job(
+            job_id,
+            clipper_result=result,
+            clips=result.get('clips', []),
+            message=f"{result.get('clips_generated', 0)} clip(s) generated",
+            finished=time.time(),
+        )
+
+    except Exception as e:
+        stop_event.set()
+        print(f"[CLIPPER] Job failed: {e}")
+        traceback.print_exc()
+        set_job_status(job_id, 'failed', error=str(e))
+        set_job(job_id, details=traceback.format_exc(), finished=time.time())
+    finally:
+        stop_event.set()
+        ACTIVE_RENDER_JOB = None
+        if acquired:
+            try:
+                RENDER_LOCK.release()
+            except RuntimeError:
+                pass
+
+
+def enqueue_clipper(url, segments=None, crop_mode='default',
+                    subtitle_lang=None, max_clips=5):
+    """Enqueue a clipper job into the existing queue system."""
+    job_id = uuid.uuid4().hex[:12]
+    video_id = extract_video_id(url) if CLIPPER_AVAILABLE else url
+    title = f"Clip: {video_id or url[:30]}"
+
+    with JOBS_LOCK:
+        JOBS[job_id] = {
+            "id": job_id,
+            "job_type": "clipper",
+            "status": "queued",
+            "title": title,
+            "clipper_url": url,
+            "clipper_segments": segments,
+            "clipper_crop_mode": crop_mode,
+            "clipper_subtitle_lang": subtitle_lang,
+            "clipper_max_clips": max_clips,
+            "created": time.time(),
+            "created_at": datetime.utcnow().isoformat(),
+            "progress": 0,
+            "retry_count": 0,
+            "queue_position": None,
+            "last_worker_heartbeat": None,
+            "worker_last_seen": None,
+            "last_status_change": datetime.utcnow().isoformat(),
+            "metadata": None,
+            "error": None,
+        }
+        JOB_QUEUE.append(job_id)
+
+    recalculate_queue_positions()
+    _schedule_persist()
+
+    if start_worker_thread():
+        print(f"[CLIPPER] Job queued and worker started: {job_id}")
+    else:
+        print(f"[CLIPPER] Job queued: {job_id}")
+
+    position = JOBS[job_id].get('queue_position', 1)
+    return job_id, position
+
+
+@app.route("/api/clipper/scan", methods=["POST"])
+def clipper_scan():
+    """Scan a YouTube video for heatmap segments."""
+    if not CLIPPER_AVAILABLE:
+        return jsonify({"error": "Clipper engine not available"}), 503
+
+    data = request.get_json(force=True, silent=True) or {}
+    url = data.get('url', '').strip()
+    if not url:
+        return jsonify({"error": "Missing url"}), 400
+
+    video_id = extract_video_id(url)
+    if not video_id:
+        return jsonify({"error": "Invalid YouTube URL"}), 400
+
+    try:
+        info = get_video_info(video_id)
+        segments = fetch_heatmap(video_id)
+        return jsonify({
+            "video": info,
+            "segments": segments,
+            "total_segments": len(segments),
+        }), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/clipper/clip", methods=["POST"])
+def clipper_clip():
+    """Start a clipping job (enqueued in existing queue)."""
+    if not CLIPPER_AVAILABLE:
+        return jsonify({"error": "Clipper engine not available"}), 503
+
+    data = request.get_json(force=True, silent=True) or {}
+    url = data.get('url', '').strip()
+    if not url:
+        return jsonify({"error": "Missing url"}), 400
+
+    segments = data.get('segments')  # optional: user-selected segments
+    crop_mode = data.get('crop_mode', 'default')
+    subtitle_lang = data.get('subtitle_lang')  # None, 'en', 'hi'
+    max_clips = min(int(data.get('max_clips', 5)), 10)
+
+    job_id, position = enqueue_clipper(
+        url=url,
+        segments=segments,
+        crop_mode=crop_mode,
+        subtitle_lang=subtitle_lang,
+        max_clips=max_clips,
+    )
+
+    return jsonify({
+        "job_id": job_id,
+        "position": position,
+        "status": "queued",
+    }), 200
+
+
+@app.route("/api/clipper/clips", methods=["GET"])
+def clipper_list_clips():
+    """List all generated clips in output/clips/."""
+    clips_dir = OUTPUT_DIR / "clips"
+    if not clips_dir.exists():
+        return jsonify({"clips": []}), 200
+
+    clips = []
+    for f in sorted(clips_dir.glob("clip_*.mp4")):
+        size_mb = f.stat().st_size / (1024 * 1024)
+        clips.append({
+            "name": f.name,
+            "url": f"/output/clips/{f.name}",
+            "size_mb": round(size_mb, 1),
+        })
+    return jsonify({"clips": clips}), 200
+
 
 # ── A7: Startup Summary Log ──
 if __name__ == "__main__":

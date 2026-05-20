@@ -25,7 +25,8 @@
     "message": "Video generated successfully",
     "telegram_status": "skipped",
     "telegram_error": "",
-    "finished": 1778607129.7156675
+    "finished": 1778607129.7156675,
+    "worker_last_seen": null
   },
   "75d4ba1e331a": {
     "id": "75d4ba1e331a",
@@ -53,7 +54,8 @@
     "message": "Video generated successfully",
     "telegram_status": "failed",
     "telegram_error": "Telegram upload returned failure",
-    "finished": 1778608286.357647
+    "finished": 1778608286.357647,
+    "worker_last_seen": null
   },
   "980748c22a53": {
     "id": "980748c22a53",
@@ -88,7 +90,8 @@
     "youtube_video_url": "https://youtu.be/9_SWqbSQ2Ps",
     "privacy_status": "private",
     "playlist_id": "",
-    "youtube_upload_finished": 1778610338.2657118
+    "youtube_upload_finished": 1778610338.2657118,
+    "worker_last_seen": null
   },
   "d0ae9c85ae9f": {
     "id": "d0ae9c85ae9f",
@@ -111,7 +114,8 @@
       "fps": 30.0
     },
     "error": null,
-    "started": 1778652359.1863873
+    "started": 1778652359.1863873,
+    "worker_last_seen": null
   },
   "0080b91d93f4": {
     "id": "0080b91d93f4",
@@ -134,7 +138,8 @@
       "fps": 30.0
     },
     "error": null,
-    "started": 1778695957.723535
+    "started": 1778695957.723535,
+    "worker_last_seen": null
   },
   "22e82c832b71": {
     "id": "22e82c832b71",
@@ -157,6 +162,234 @@
       "fps": 30.0
     },
     "error": null,
-    "started": 1778696854.0051682
+    "started": 1778696854.0051682,
+    "worker_last_seen": null
+  },
+  "9a62e68bedbe": {
+    "id": "9a62e68bedbe",
+    "status": "uploaded",
+    "script": "ME: Rahul\nOTHER: Neha\n\nRahul: send me that pic again\nNeha: which one\n\nRahul: the one you sent yesterday\nNeha: you mean the one in the red dress",
+    "title": "ME: Rahul",
+    "theme": "whatsapp_dark",
+    "speed": 1,
+    "created": 1779215510.3421843,
+    "created_at": "2026-05-19T18:31:50.409314",
+    "progress": 100,
+    "retry_count": 0,
+    "queue_position": null,
+    "last_worker_heartbeat": null,
+    "worker_last_seen": null,
+    "last_status_change": "2026-05-19T18:33:18.046031",
+    "metadata": {
+      "duration_sec": 5.69,
+      "width": 720,
+      "height": 1280,
+      "fps": 30.0
+    },
+    "error": null,
+    "started": 1779215510.62934,
+    "video_url": "/output/jobs/9a62e68bedbe.mp4",
+    "message": "Video generated successfully",
+    "telegram_status": "sent",
+    "telegram_error": "",
+    "finished": 1779215584.257499,
+    "youtube_privacy_status": "private",
+    "youtube_publish_at": "2026-05-23T18:00",
+    "youtube_video_id": "UWwgHjxyrX4",
+    "youtube_video_url": "https://youtu.be/UWwgHjxyrX4",
+    "privacy_status": "private",
+    "playlist_id": "",
+    "youtube_upload_finished": 1779215598.0483444
+  },
+  "59b7beb5bb16": {
+    "id": "59b7beb5bb16",
+    "status": "ready",
+    "script": "ME: Rahul\nOTHER: Neha\n\nRahul: send me that pic again\nNeha: which one\n\nRahul: the one you sent yesterday\nNeha: you mean the one in the red dress",
+    "title": "ME: Rahul",
+    "theme": "whatsapp_dark",
+    "speed": 1,
+    "created": 1779219406.5765574,
+    "created_at": "2026-05-19T19:36:46.582157",
+    "progress": 100,
+    "retry_count": 0,
+    "queue_position": null,
+    "last_worker_heartbeat": null,
+    "worker_last_seen": null,
+    "last_status_change": "2026-05-19T19:37:39.062959",
+    "metadata": {
+      "duration_sec": 5.69,
+      "width": 720,
+      "height": 1280,
+      "fps": 30.0
+    },
+    "error": null,
+    "started": 1779219406.763543
+  },
+  "d67de9912fb4": {
+    "id": "d67de9912fb4",
+    "job_type": "clipper",
+    "status": "rendering",
+    "title": "Clip: 6Zy5VLcEbZc",
+    "clipper_url": "https://youtu.be/6Zy5VLcEbZc?si=F9CtXVHblgZNSULB",
+    "clipper_segments": [
+      {
+        "duration": 22.2,
+        "end": 22.2,
+        "score": 1,
+        "start": 0
+      },
+      {
+        "duration": 22.2,
+        "end": 1176.6,
+        "score": 0.659,
+        "start": 1154.4
+      },
+      {
+        "duration": 22.2,
+        "end": 754.8,
+        "score": 0.563,
+        "start": 732.6
+      },
+      {
+        "duration": 22.2,
+        "end": 1864.8,
+        "score": 0.558,
+        "start": 1842.6
+      },
+      {
+        "duration": 22.2,
+        "end": 466.2,
+        "score": 0.556,
+        "start": 444
+      },
+      {
+        "duration": 22.2,
+        "end": 222,
+        "score": 0.553,
+        "start": 199.8
+      },
+      {
+        "duration": 22.2,
+        "end": 1509.6,
+        "score": 0.501,
+        "start": 1487.4
+      },
+      {
+        "duration": 22.2,
+        "end": 1487.4,
+        "score": 0.474,
+        "start": 1465.2
+      },
+      {
+        "duration": 22.2,
+        "end": 1687.2,
+        "score": 0.471,
+        "start": 1665
+      },
+      {
+        "duration": 22.2,
+        "end": 1354.2,
+        "score": 0.429,
+        "start": 1332
+      }
+    ],
+    "clipper_crop_mode": "default",
+    "clipper_subtitle_lang": "en",
+    "clipper_max_clips": 10,
+    "created": 1779229718.6095414,
+    "created_at": "2026-05-19T22:28:38.609611",
+    "progress": 30,
+    "retry_count": 0,
+    "queue_position": null,
+    "last_worker_heartbeat": "2026-05-19T22:28:43.963463",
+    "worker_last_seen": "2026-05-19T22:28:43.963431",
+    "last_status_change": "2026-05-19T22:28:38.613640",
+    "metadata": null,
+    "error": null,
+    "started": 1779229718.6135972,
+    "clipper_stage": "download",
+    "clipper_detail": "Downloading segment 1 (0s-32s)"
+  },
+  "59c6e36acad2": {
+    "id": "59c6e36acad2",
+    "job_type": "clipper",
+    "status": "queued",
+    "title": "Clip: 6Zy5VLcEbZc",
+    "clipper_url": "https://youtu.be/6Zy5VLcEbZc?si=F9CtXVHblgZNSULB",
+    "clipper_segments": [
+      {
+        "duration": 22.2,
+        "end": 22.2,
+        "score": 1,
+        "start": 0
+      },
+      {
+        "duration": 22.2,
+        "end": 1176.6,
+        "score": 0.659,
+        "start": 1154.4
+      },
+      {
+        "duration": 22.2,
+        "end": 754.8,
+        "score": 0.563,
+        "start": 732.6
+      },
+      {
+        "duration": 22.2,
+        "end": 1864.8,
+        "score": 0.558,
+        "start": 1842.6
+      },
+      {
+        "duration": 22.2,
+        "end": 466.2,
+        "score": 0.556,
+        "start": 444
+      },
+      {
+        "duration": 22.2,
+        "end": 222,
+        "score": 0.553,
+        "start": 199.8
+      },
+      {
+        "duration": 22.2,
+        "end": 1509.6,
+        "score": 0.501,
+        "start": 1487.4
+      },
+      {
+        "duration": 22.2,
+        "end": 1487.4,
+        "score": 0.474,
+        "start": 1465.2
+      },
+      {
+        "duration": 22.2,
+        "end": 1687.2,
+        "score": 0.471,
+        "start": 1665
+      },
+      {
+        "duration": 22.2,
+        "end": 1354.2,
+        "score": 0.429,
+        "start": 1332
+      }
+    ],
+    "clipper_crop_mode": "default",
+    "clipper_subtitle_lang": "en",
+    "clipper_max_clips": 10,
+    "created": 1779229746.538135,
+    "created_at": "2026-05-19T22:29:06.538144",
+    "progress": 0,
+    "retry_count": 0,
+    "queue_position": 1,
+    "last_worker_heartbeat": null,
+    "worker_last_seen": null,
+    "last_status_change": "2026-05-19T22:29:06.538162",
+    "metadata": null,
+    "error": null
   }
 }

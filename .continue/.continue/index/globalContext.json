@@ -1,0 +1,20 @@
+{
+  "selectedModelsByProfileId": {
+    "local": {
+      "chat": "DeepSeek V4 Flash",
+      "edit": "DeepSeek V4 Flash",
+      "apply": "DeepSeek V4 Flash",
+      "embed": "Transformers.js (Built-In)",
+      "autocomplete": null,
+      "rerank": null,
+      "summarize": null,
+      "subagent": null
+    }
+  },
+  "lastSelectedProfileForWorkspace": {
+    "file:///e%3A/Harshal-Website:::personal": "local"
+  },
+  "lastSelectedOrgIdForWorkspace": {
+    "file:///e%3A/Harshal-Website": "personal"
+  }
+}

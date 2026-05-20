@@ -1,6 +1,5 @@
 import subprocess
 import os
-import shutil
 import sys
 from pathlib import Path
 
@@ -15,20 +14,8 @@ except ImportError:
     def normalize_path(p):
         return str(Path(p))
 
-
-def get_ffmpeg():
-    ffmpeg_path = shutil.which("ffmpeg")
-    if ffmpeg_path:
-        return ffmpeg_path
-    try:
-        import imageio_ffmpeg
-        return imageio_ffmpeg.get_ffmpeg_exe()
-    except ImportError:
-        return "ffmpeg"
-
-
-def is_image(text):
-    return text.lower() in ["[image]", "[img]", "[photo]"]
+from engines.shared.ffmpeg import get_ffmpeg
+from engines.shared.text import is_image
 
 
 def should_thud(text):

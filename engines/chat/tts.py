@@ -73,25 +73,14 @@ def get_ffmpeg():
         return "ffmpeg"
 
 
-def clean_text(text):
-    """Remove emojis and special chars"""
-    text = text.replace("’", "'").replace("‘", "'").replace("…", "")
-    text = re.sub(r'[^\w\s\.\,\!\?\'"-]', '', text)
-    return text.strip()
+# Import canonical helpers from shared — local aliases for compatibility
+from engines.shared.text import clean_text, is_image, has_speakable_text
 
 
 VISUAL_ONLY_PAUSE = 0.5
 IMAGE_PAUSE = 1.0
 
 
-def has_speakable_text(text):
-    """Return True only when TTS should speak the cleaned message."""
-    return any(char.isalnum() for char in text)
-
-
-def is_image(text):
-    """Check if text represents an image"""
-    return text.lower() in ["[image]", "[img]", "[photo]"]
 
 
 def generate_silence(output_path, duration=VISUAL_ONLY_PAUSE):
