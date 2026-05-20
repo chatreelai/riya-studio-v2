@@ -274,6 +274,14 @@ FFMPEG_AVAILABLE = False
 _ffmpeg_path = shutil.which('ffmpeg')
 _ffprobe_path = shutil.which('ffprobe')
 
+# Fallback: check imageio-ffmpeg (bundled with this project)
+if not _ffmpeg_path:
+    try:
+        import imageio_ffmpeg
+        _ffmpeg_path = imageio_ffmpeg.get_ffmpeg_exe()
+    except ImportError:
+        pass
+
 # Fallback: check known extracted location
 if not _ffmpeg_path or not _ffprobe_path:
     _fallback_bin = Path(r"E:\ffmpeg\ffmpeg-8.1.1-essentials_build\bin")
@@ -281,9 +289,12 @@ if not _ffmpeg_path or not _ffprobe_path:
         _ffmpeg_path = str(_fallback_bin / "ffmpeg.exe")
         _ffprobe_path = str(_fallback_bin / "ffprobe.exe")
 
-if _ffmpeg_path and _ffprobe_path:
+if _ffmpeg_path:
     FFMPEG_AVAILABLE = True
     print(f"[INFO] ffmpeg found at {_ffmpeg_path}")
+    # ffprobe usually alongside ffmpeg
+    if not _ffprobe_path:
+        _ffprobe_path = str(Path(_ffmpeg_path).parent / "ffprobe")
     print(f"[INFO] ffprobe found at {_ffprobe_path}")
 else:
     print("[ERROR] ffmpeg/ffprobe not found in PATH — rendering disabled")

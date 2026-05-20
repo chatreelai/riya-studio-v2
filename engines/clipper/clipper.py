@@ -54,17 +54,33 @@ def extract_video_id(url):
 
 def get_video_info(video_id):
     """Fetch video metadata (title, duration, thumbnail) via yt-dlp."""
+    ffmpeg_path = get_ffmpeg()
+    ffmpeg_dir = os.path.dirname(ffmpeg_path)
+    
+    # Build minimal environment with ffmpeg in PATH
+    env = {
+        "PATH": ffmpeg_dir + os.pathsep + "/usr/local/bin" + os.pathsep + "/usr/bin",
+        "HOME": os.environ.get("HOME", ""),
+        "USER": os.environ.get("USER", ""),
+        "LANG": os.environ.get("LANG", "en_US.UTF-8"),
+    }
+    
     cmd = [
         sys.executable, "-m", "yt_dlp",
         "--dump-json", "--no-download",
         f"https://youtu.be/{video_id}"
     ]
+    print(f"[CLIPPER] get_video_info command: {' '.join(cmd)}")
+    
     try:
         result = subprocess.run(
             cmd, capture_output=True, text=True,
-            encoding="utf-8", errors="replace", timeout=30
+            encoding="utf-8", errors="replace", timeout=30,
+            env=env
         )
+        print(f"[CLIPPER] get_video_info returncode: {result.returncode}")
         if result.returncode != 0:
+            print(f"[CLIPPER] get_video_info stderr: {result.stderr}")
             return None
         data = json.loads(result.stdout)
         return {
@@ -193,46 +209,86 @@ def process_single_clip(video_id, segment, index, total_duration,
         progress_callback("download", f"Downloading segment {index} ({int(start)}s-{int(end)}s)")
 
     # ── Download segment via yt-dlp ──
+    # Note: Use pre-merged format to avoid needing ffmpeg during download
+    # Format 18 is a pre-merged MP4 that works reliably
     cmd_download = [
         sys.executable, "-m", "yt_dlp",
-        "--force-ipv4",
-        "--quiet", "--no-warnings",
-        "--downloader", "ffmpeg",
-        "--downloader-args",
-        f"ffmpeg_i:-ss {start} -to {end} -hide_banner -loglevel error",
-        "--merge-output-format", "mkv",
-        "-f", "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b",
-        "-o", temp_file,
+        "--force-ipv4", "--quiet", "--no-warnings",
+        "-f", "18",  # Pre-merged MP4
+        "-o", temp_file.replace(".mkv", ".%(ext)s"),
         f"https://youtu.be/{video_id}"
     ]
 
+    # Build environment with ffmpeg in PATH
+    ffmpeg_path = get_ffmpeg()
+    ffmpeg_dir = os.path.dirname(ffmpeg_path)
+    env = {
+        "PATH": ffmpeg_dir + os.pathsep + "/usr/local/bin" + os.pathsep + "/usr/bin",
+        "HOME": os.environ.get("HOME", ""),
+        "USER": os.environ.get("USER", ""),
+        "LANG": os.environ.get("LANG", "en_US.UTF-8"),
+    }
+
+    print(f"[CLIPPER] Download command: {' '.join(cmd_download)}")
+    
     try:
         # Cancel check before download
         if cancel_check and cancel_check():
             return None
 
         try:
-            subprocess.run(cmd_download, check=True, capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", timeout=120)
-        except subprocess.CalledProcessError:
-            # Fallback: less restrictive format
+            result_download = subprocess.run(
+                cmd_download, check=True, capture_output=True, text=True,
+                encoding="utf-8", errors="replace", timeout=120,
+                env=env
+            )
+            print(f"[CLIPPER] Download returncode: {result_download.returncode}")
+            if result_download.stderr:
+                print(f"[CLIPPER] Download stderr: {result_download.stderr[:300]}")
+        except subprocess.CalledProcessError as e:
+            print(f"[CLIPPER] Download failed with returncode {e.returncode}")
+            print(f"[CLIPPER] Download stderr: {e.stderr[:500] if e.stderr else '(none)'}")
+            # Try simpler fallback - let yt-dlp pick best
             cmd_fallback = [
                 sys.executable, "-m", "yt_dlp",
                 "--force-ipv4", "--quiet", "--no-warnings",
-                "--downloader", "ffmpeg",
-                "--downloader-args",
-                f"ffmpeg_i:-ss {start} -to {end} -hide_banner -loglevel error",
-                "--merge-output-format", "mkv",
-                "-f", "bv*+ba/b",
-                "-o", temp_file,
+                "-f", "best",
+                "-o", temp_file.replace(".mkv", ".%(ext)s"),
                 f"https://youtu.be/{video_id}"
             ]
-            subprocess.run(cmd_fallback, check=True, capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", timeout=120)
+            print(f"[CLIPPER] Fallback command: {' '.join(cmd_fallback)}")
+            result_fallback = subprocess.run(
+                cmd_fallback, check=True, capture_output=True, text=True,
+                encoding="utf-8", errors="replace", timeout=120,
+                env=env
+            )
+            print(f"[CLIPPER] Fallback returncode: {result_fallback.returncode}")
 
-        if not os.path.exists(temp_file):
-            print(f"[CLIPPER] Download failed for segment {index}")
+        # Check for downloaded file - yt-dlp replaces %(ext)s with actual extension
+        temp_base = temp_file.replace(".mkv", "")
+        downloaded = None
+        for ext in ['mp4', 'mkv', 'webm', 'm4a', 'aac']:
+            potential = f"{temp_base}.{ext}"
+            if os.path.exists(potential):
+                downloaded = potential
+                # Rename to expected temp file (.mkv for compatibility)
+                new_temp = temp_file
+                if ext != 'mkv':
+                    new_temp = temp_file.replace(".mkv", f".{ext}")
+                    os.rename(potential, new_temp)
+                    downloaded = new_temp
+                else:
+                    downloaded = potential
+                break
+        
+        if not downloaded:
+            print(f"[CLIPPER] Download failed for segment {index} - no file found")
+            print(f"[CLIPPER] Dir contents: {os.listdir(os.path.dirname(temp_file))}")
             return None
+        
+        # Update temp_file to match actual downloaded
+        temp_file = downloaded
+        print(f"[CLIPPER] Downloaded temp file: {temp_file}")
 
         # Cancel check before crop
         if cancel_check and cancel_check():
@@ -244,8 +300,10 @@ def process_single_clip(video_id, segment, index, total_duration,
             progress_callback("crop", f"Cropping clip {index} to 9:16")
 
         ffmpeg = get_ffmpeg()
+        print(f"[CLIPPER] Using ffmpeg: {ffmpeg}")
         is_split = crop_mode in ("split_left", "split_right")
         vf = _build_crop_vf(OUT_WIDTH, OUT_HEIGHT, crop_mode)
+        print(f"[CLIPPER] Video filter: {vf}")
 
         if is_split:
             cmd_crop = [
@@ -267,8 +325,19 @@ def process_single_clip(video_id, segment, index, total_duration,
                 cropped_file
             ]
 
-        subprocess.run(cmd_crop, check=True, capture_output=True, text=True,
-                       encoding="utf-8", errors="replace", timeout=180)
+        print(f"[CLIPPER] Crop command: {' '.join(cmd_crop)}")
+        result_crop = subprocess.run(
+            cmd_crop, check=True, capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=180
+        )
+        print(f"[CLIPPER] Crop stderr: {result_crop.stderr}")
+        
+        if not os.path.exists(cropped_file):
+            print(f"[CLIPPER] Crop failed - output file not created: {cropped_file}")
+            _cleanup_files(temp_file, cropped_file, subtitle_file)
+            return None
+        
+        print(f"[CLIPPER] Cropped file exists: {cropped_file}")
 
         # Remove temp download
         _safe_remove(temp_file)
@@ -309,11 +378,14 @@ def process_single_clip(video_id, segment, index, total_duration,
         return output_file
 
     except subprocess.CalledProcessError as e:
-        print(f"[CLIPPER] Clip {index} failed: {e.stderr or e}")
+        stderr_output = e.stderr if e.stderr else str(e)
+        print(f"[CLIPPER] Clip {index} subprocess failed: {stderr_output}")
         _cleanup_files(temp_file, cropped_file, subtitle_file)
         return None
     except Exception as e:
+        import traceback
         print(f"[CLIPPER] Clip {index} error: {e}")
+        print(f"[CLIPPER] Traceback: {traceback.format_exc()}")
         _cleanup_files(temp_file, cropped_file, subtitle_file)
         return None
 
